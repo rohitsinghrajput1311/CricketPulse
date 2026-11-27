@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cricket Stats</title>
+<style>
+:root{
+  --board:#17352A; --chalk:#F3F6F1; --ink:#16221B; --muted:#5A6A60; --line:#CAD5C9;
+  --a:#B3261E; --b:#1F5F8B;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--chalk);color:var(--ink);font:16px/1.5 var(--sans)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 1.25rem}
+header{background:var(--board);color:#fff;padding-top:1.75rem}
+h1{font:600 clamp(2rem,6vw,3rem)/1.05 var(--serif);margin:0 0 .4rem;letter-spacing:-.01em}
+header p{margin:0 0 1.5rem;color:#BFD0C5;max-width:46ch}
+.tabs{display:flex;gap:.25rem}
+.tabs button{font:inherit;border:0;cursor:pointer;padding:.65rem 1.2rem;background:transparent;color:#BFD0C5;border-radius:.5rem .5rem 0 0}
+.tabs button[aria-selected=true]{background:var(--chalk);color:var(--ink);font-weight:600}
+.tabs button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+
+main{display:grid;gap:1.5rem;padding-top:1.5rem;padding-bottom:1rem;grid-template-areas:"cmp" "tbl"}
+#compare{grid-area:cmp;background:#fff;border:1px solid var(--line);border-radius:.5rem;padding:1.25rem}
+#list{grid-area:tbl;min-width:0}
+@media(min-width:900px){
+  main{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"tbl cmp";align-items:start}
+  #compare{position:sticky;top:1rem}
+}
+
+.search input{width:100%;font:inherit;padding:.6rem .8rem;border:1px solid var(--line);border-radius:.4rem;background:#fff;margin-bottom:.75rem}
+.search input:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:.6rem .5rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{border-bottom:2px solid var(--ink)}
+th button{font:600 .85rem var(--sans);color:var(--muted);background:none;border:0;padding:0;cursor:pointer}
+th[aria-sort] button{color:var(--ink)}
+th button:focus-visible,td.name button:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+td.name button{font:600 1rem var(--sans);color:var(--ink);background:none;border:0;padding:0;cursor:pointer;text-align:left}
+td.name small{display:block;color:var(--muted);font-size:.8rem}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#E7EEE5}
+tbody tr.pa{background:#F7E6E4}
+tbody tr.pb{background:#E0ECF4}
+tbody tr.pa td:first-child{box-shadow:inset 5px 0 var(--a)}
+tbody tr.pb td:first-child{box-shadow:inset 5px 0 var(--b)}
+td.empty{text-align:left;color:var(--muted);white-space:normal;cursor:default}
+.foot{color:var(--muted);font-size:.85rem;margin:.75rem 0 0}
+
+#compare h2{font:600 1.4rem/1.25 var(--serif);margin:0 0 .25rem}
+.chip{display:inline-block;padding-left:.6rem;border-left:5px solid}
+.chip.a{border-color:var(--a)} .chip.b{border-color:var(--b)}
+.vs{color:var(--muted);font-weight:400;margin:0 .4rem}
+.sub,.hint{color:var(--muted);margin:0}
+.warn{margin:.75rem 0 0;color:var(--a);font-size:.9rem}
+.m{margin-top:1.1rem}
+.ml{text-align:center;font-size:.85rem;color:var(--muted);margin-bottom:.2rem}
+.bars{display:grid;grid-template-columns:4.2rem 1fr 1fr 4.2rem;gap:.35rem;align-items:center}
+.v{font:1.05rem var(--serif);font-variant-numeric:tabular-nums}
+.v:first-child{text-align:right}
+.v.win{font-weight:700}
+.track{height:.9rem;background:#E9EFE7;display:flex}
+.track.l{justify-content:flex-end}
+.track i{display:block;height:100%;animation:grow .4s ease-out}
+.track.l i{transform-origin:right;background:var(--a)}
+.track.r i{transform-origin:left;background:var(--b)}
+@keyframes grow{from{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.track i{animation:none}}
+footer{padding-bottom:2rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Cricket Stats</h1>
+    <p>Career batting records. Pick two players to compare them side by side.</p>
+    <div class="tabs" role="tablist" aria-label="Match format">
+      <button role="tab" data-f="Test" aria-selected="false">Test</button>
+      <button role="tab" data-f="ODI" aria-selected="true">ODI</button>
+      <button role="tab" data-f="T20I" aria-selected="false">T20I</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="compare" aria-live="polite"></section>
+  <section id="list">
+    <label class="search"><span class="sr">Search players</span>
+      <input id="q" type="search" placeholder="Search by name or country" autocomplete="off">
+    </label>
+    <div class="scroll">
+      <table>
+        <thead><tr>
+          <th scope="col"><button data-k="name">Player</button></th>
+          <th scope="col"><button data-k="matches">Mat</button></th>
+          <th scope="col"><button data-k="runs">Runs</button></th>
+          <th scope="col"><button data-k="average">Avg</button></th>
+          <th scope="col"><button data-k="strike_rate">SR</button></th>
+          <th scope="col"><button data-k="hundreds">100s</button></th>
+          <th scope="col"><button data-k="fifties">50s</button></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="notes" class="foot"></p>
+  </section>
+</main>
+<footer class="wrap foot" id="status"></footer>
+
+<script>
+const FORMAT_NAME = { Test: 'Test matches', ODI: 'One Day Internationals', T20I: 'T20 Internationals' };
+// [key, label, decimals, higher is better]
+const METRICS = [
+  ['runs', 'Runs', 0, true], ['average', 'Average', 2, true], ['strike_rate', 'Strike rate', 2, true],
+  ['hundreds', 'Hundreds', 0, true], ['fifties', 'Fifties', 0, true], ['matches', 'Matches', 0, false]
+];
+const state = { format: 'ODI', all: [], names: {}, key: 'runs', dir: -1, picks: [], notice: '' };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v, d) => Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+async function loadFormat(f) {
+  state.format = f;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.f === f));
+  try {
+    const r = await fetch('/api/stats?format=' + f);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    state.all = await r.json();
+  } catch (e) {
+    state.all = [];
+    $('#rows').innerHTML = '<tr><td class="empty" colspan="7">Could not load stats. Check that the containers are running with <code>docker compose ps</code>.</td></tr>';
+    return;
+  }
+  state.all.forEach(p => { state.names[p.id] = p.name; });
+  const keep = state.picks.filter(id => state.all.some(p => p.id === id));
+  const lost = state.picks.filter(id => !keep.includes(id)).map(id => state.names[id]);
+  state.notice = lost.length ? lost.join(' and ') + ': no ' + f + ' record, removed from the comparison.' : '';
+  state.picks = keep;
+  render();
+}
+
+function render() { renderTable(); renderCompare(); renderNotes(); }
+
+function renderTable() {
+  const t = $('#q').value.trim().toLowerCase();
+  const { key, dir } = state;
+  const list = state.all
+    .filter(p => !t || p.name.toLowerCase().includes(t) || p.country.toLowerCase().includes(t))
+    .sort((x, y) => (typeof x[key] === 'string' ? x[key].localeCompare(y[key]) : x[key] - y[key]) * dir);
+  document.querySelectorAll('thead th').forEach(th => {
+    const k = th.querySelector('button').dataset.k;
+    if (k === key) th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+  });
+  $('#rows').innerHTML = list.length ? list.map(p => {
+    const i = state.picks.indexOf(p.id);
+    const cls = i === 0 ? 'pa' : i === 1 ? 'pb' : '';
+    return `<tr data-id="${p.id}" class="${cls}">
+      <td class="name"><button aria-pressed="${i > -1}">${esc(p.name)}${p.note ? '*' : ''}</button><small>${esc(p.country)}, ${esc(p.role.toLowerCase())}</small></td>
+      <td>${num(p.matches, 0)}</td><td>${num(p.runs, 0)}</td><td>${num(p.average, 2)}</td>
+      <td>${num(p.strike_rate, 2)}</td><td>${p.hundreds}</td><td>${p.fifties}</td></tr>`;
+  }).join('') : `<tr><td class="empty" colspan="7">No player matches "${esc(t)}". Try part of a name, or a country.</td></tr>`;
+}
+
+function renderCompare() {
+  const el = $('#compare');
+  const [a, b] = state.picks.map(id => state.all.find(p => p.id === id));
+  const warn = state.notice ? `<p class="warn">${esc(state.notice)}</p>` : '';
+  if (!a) { el.innerHTML = `<h2>Compare</h2><p class="hint">Choose two players from the table.</p>${warn}`; return; }
+  if (!b) { el.innerHTML = `<h2><span class="chip a">${esc(a.name)}</span></h2><p class="hint">Choose a second player to compare with.</p>${warn}`; return; }
+  const metrics = METRICS.map(([k, label, d, better]) => {
+    const max = Math.max(a[k], b[k]) || 1;
+    const wa = better && a[k] > b[k], wb = better && b[k] > a[k];
+    return `<div class="m"><div class="ml">${label}</div><div class="bars">
+      <span class="v${wa ? ' win' : ''}">${num(a[k], d)}</span>
+      <div class="track l"><i style="width:${a[k] / max * 100}%"></i></div>
+      <div class="track r"><i style="width:${b[k] / max * 100}%"></i></div>
+      <span class="v${wb ? ' win' : ''}">${num(b[k], d)}</span></div></div>`;
+  }).join('');
+  el.innerHTML = `<h2><span class="chip a">${esc(a.name)}</span><span class="vs">vs</span><span class="chip b">${esc(b.name)}</span></h2>
+    <p class="sub">${FORMAT_NAME[state.format]}</p>${metrics}`;
+}
+
+function renderNotes() {
+  const notes = [...new Set(state.all.filter(p => p.note).map(p => p.note))];
+  $('#notes').textContent = notes.length ? '* ' + notes.join('. ') + '.' : '';
+}
+
+$('#rows').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr) return;
+  const id = Number(tr.dataset.id);
+  const i = state.picks.indexOf(id);
+  if (i > -1) state.picks.splice(i, 1);
+  else { state.picks.push(id); if (state.picks.length > 2) state.picks.shift(); }
+  state.notice = '';
+  render();
+  const btn = document.querySelector(`tr[data-id="${id}"] button`);
+  if (btn) btn.focus({ preventScroll: true });
+  if (state.picks.length === 2 && matchMedia('(max-width:899px)').matches) {
+    $('#compare').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+});
+
+document.querySelector('thead').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-k]');
+  if (!btn) return;
+  const k = btn.dataset.k;
+  if (state.key === k) state.dir *= -1; else { state.key = k; state.dir = k === 'name' ? 1 : -1; }
+  renderTable();
+});
+
+document.querySelector('.tabs').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-f]');
+  if (btn) loadFormat(btn.dataset.f);
+});
+$('#q').addEventListener('input', renderTable);
+
+fetch('/api/health').then(r => r.json()).then(h => {
+  $('#status').textContent = `Served from container ${h.container}. Database: ${h.db}.`;
+}).catch(() => { $('#status').textContent = 'Server not reachable.'; });
+
+loadFormat('ODI');
+</script>
+</body>
+</html>

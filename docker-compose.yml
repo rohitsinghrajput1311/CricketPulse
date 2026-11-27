@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cricket
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cricket_dev}
+      POSTGRES_DB: cricket
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cricket -d cricket"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks: [backend]
+
+  app:
+    build: ./app
+    image: ${DOCKERHUB_USER:-yourname}/cricket-dashboard:latest
+    environment:
+      DATABASE_URL: postgres://cricket:${DB_PASSWORD:-cricket_dev}@db:5432/cricket
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [backend, frontend]
+
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [frontend]
+
+volumes:
+  pgdata:
+
+networks:
+  frontend:
+  backend:
