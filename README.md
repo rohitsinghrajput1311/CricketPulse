@@ -65,22 +65,5 @@ Open http://localhost:8080
 
 ## Updating the data
 
-The stats are approximate career figures. **Check them against ESPNcricinfo before you submit.** Edit `db/init.sql`, then reload with `docker compose down -v && docker compose up -d --build` (the init script only runs when the volume is first created).
-
-## Screenshots for your report
-
-1. `docker images`: final image size
-2. `docker compose ps`: all services healthy
-3. The dashboard in the browser, with a comparison open
-4. `docker exec <app-container> whoami`: prints `node` (non-root)
-5. Docker Hub page showing the pushed image
-6. GitHub Actions run with a green tick
-7. The live EC2 URL
-
-## Viva quick answers
-
-- **Why Docker?** The app plus its dependencies run the same on any machine.
-- **Why multi-stage?** Smaller image, and build leftovers stay out of production.
-- **Why two networks?** The database should not be reachable from outside.
-- **Image vs container?** An image is the packaged blueprint; a container is a running instance of it.
-- **Why a volume?** Container storage is temporary, so the volume keeps the database data.
+dckr_pat_fEGEdkq41UKW-HIJPDcvwGhxFOI
+dckr_pat_fEGEdkq41UKW-HIJPDcvwGhxFOI
